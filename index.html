@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Juego de Borlas Navideñas</title>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --gold-1: #fde68a;
+      --gold-2: #d97706;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #111827;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 10px;
+    }
+
+    .app-wrapper {
+      width: 100%;
+      max-width: 460px;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+      background: #0f172a;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Escenario del árbol (la imagen queda limpia arriba, sin botones encima) */
+    .tree-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2 / 3;
+      overflow: hidden;
+      user-select: none;
+      background: #1f2937;
+    }
+
+    .tree-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      pointer-events: none;
+    }
+
+    /* Capa de las 9 borlas */
+    .ornaments-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .ornament {
+      position: absolute;
+      width: 14.5%;
+      aspect-ratio: 1 / 1;
+      transform: translate(-50%, -50%) scale(1);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: clamp(1.1rem, 5.2vw, 2rem);
+      color: #ffffff;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+      box-shadow:
+        inset -6px -8px 14px rgba(0, 0, 0, 0.35),
+        inset 4px 4px 10px rgba(255, 255, 255, 0.45),
+        0 8px 16px rgba(0, 0, 0, 0.45);
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.25s ease;
+    }
+
+    /* Tapita metálica superior */
+    .ornament::before {
+      content: "";
+      position: absolute;
+      top: -12%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 28%;
+      height: 18%;
+      border-radius: 3px 3px 1px 1px;
+      background: linear-gradient(90deg, #92400e, #fcd34d, #b45309, #fde68a, #78350f);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Argolla superior */
+    .ornament::after {
+      content: "";
+      position: absolute;
+      top: -21%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 14%;
+      height: 12%;
+      border: 2px solid #fde68a;
+      border-bottom: none;
+      border-radius: 50% 50% 0 0;
+    }
+
+    .ornament span {
+      position: relative;
+      z-index: 2;
+      font-family: Georgia, "Times New Roman", serif;
+      letter-spacing: 0.02em;
+    }
+
+    .ornament .shine {
+      position: absolute;
+      top: 16%;
+      left: 20%;
+      width: 24%;
+      height: 16%;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.55);
+      transform: rotate(-30deg);
+      filter: blur(1px);
+      pointer-events: none;
+    }
+
+    /* Estado oculto / inicial (blanco/plateado con "?") */
+    .ornament-empty {
+      background: radial-gradient(circle at 35% 30%, #ffffff 0%, #e5e7eb 50%, #9ca3af 100%);
+      color: #4b5563;
+      text-shadow: none;
+    }
+
+    /* Colores */
+    .ornament-A {
+      background: radial-gradient(circle at 32% 28%, #60a5fa 0%, #2563eb 45%, #1e3a8a 100%);
+    }
+
+    .ornament-R {
+      background: radial-gradient(circle at 32% 28%, #f87171 0%, #dc2626 45%, #7f1d1d 100%);
+    }
+
+    .ornament-V {
+      background: radial-gradient(circle at 32% 28%, #4ade80 0%, #16a34a 45%, #14532d 100%);
+    }
+
+    .ornament-N {
+      background: radial-gradient(circle at 32% 28%, #fdba74 0%, #ea580c 45%, #7c2d12 100%);
+    }
+
+    /* Animación al mostrar */
+    .pop-in {
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes popIn {
+      0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.4; }
+      65% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+
+    /* Panel de controles DEBAJO del árbol */
+    .controls-panel {
+      padding: 14px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      background: linear-gradient(180deg, #111827 0%, #0f172a 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .status-text {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #fde68a;
+      min-height: 1.2em;
+      text-align: center;
+      letter-spacing: 0.02em;
+    }
+
+    .buttons-row {
+      width: 100%;
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .btn-primary {
+      flex: 1;
+      max-width: 240px;
+      padding: 12px 16px;
+      border: 1.5px solid var(--gold-1);
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(180, 83, 9, 0.95), rgba(146, 64, 14, 0.95));
+      color: #fffbeb;
+      font-size: 0.98rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
+      transition: transform 0.15s ease, filter 0.15s ease, opacity 0.2s ease;
+    }
+
+    .btn-unlock {
+      flex: 1;
+      max-width: 240px;
+      padding: 12px 16px;
+      border: 1.5px solid #93c5fd;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #1e40af);
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover,
+    .btn-unlock:hover {
+      filter: brightness(1.1);
+    }
+
+    .btn-primary:active,
+    .btn-unlock:active {
+      transform: scale(0.96);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(30, 41, 59, 0.85);
+      color: #e2e8f0;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(51, 65, 85, 0.95);
+    }
+
+    .stats-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot-A { background: #3b82f6; }
+    .dot-R { background: #ef4444; }
+    .dot-V { background: #22c55e; }
+    .dot-N { background: #f97316; }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-wrapper">
+    <div class="tree-stage">
+      <img src="arbol.jpg" alt="Árbol de Navidad" class="tree-bg" />
+      <div class="ornaments-layer" id="ornamentsLayer"></div>
+    </div>
+
+    <div class="controls-panel">
+      <div class="status-text" id="statusText">Presioná SORTEAR para memorizar</div>
+
+      <div class="buttons-row">
+        <button class="btn-primary" id="drawBtn">SORTEAR</button>
+        <button class="btn-unlock hidden" id="unlockBtn">DESBLOQUEAR</button>
+      </div>
+
+      <button class="btn-secondary" id="resetBtn">🔄 Reiniciar</button>
+
+      <div class="stats-bar" id="statsBar">
+        <div class="stat-item"><span class="dot dot-A"></span> A: <span id="countA">0</span></div>
+        <div class="stat-item"><span class="dot dot-R"></span> R: <span id="countR">0</span></div>
+        <div class="stat-item"><span class="dot dot-V"></span> V: <span id="countV">0</span></div>
+        <div class="stat-item"><span class="dot dot-N"></span> N: <span id="countN">0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MAX_PER_COLOR = 3;
+    const COLORS = ["A", "R", "V", "N"];
+    const MEMORIZE_SECONDS = 3;
+
+    // Posiciones calibradas de las 9 borlas (%)
+    const POSITIONS = [
+      { x: 40.5, y: 31.5 },
+      { x: 60.0, y: 35.5 },
+      { x: 37.5, y: 42.5 },
+      { x: 70.0, y: 49.5 },
+      { x: 49.0, y: 55.5 },
+      { x: 24.5, y: 65.5 },
+      { x: 75.5, y: 63.0 },
+      { x: 49.0, y: 73.0 },
+      { x: 73.5, y: 76.5 }
+    ];
+
+    let secretState = Array(9).fill(null); // Guarda el resultado real del sorteo
+    let visibleState = Array(9).fill(null); // Lo que se muestra en pantalla
+    let countdownTimer = null;
+
+    const ornamentsLayer = document.getElementById("ornamentsLayer");
+    const drawBtn = document.getElementById("drawBtn");
+    const unlockBtn = document.getElementById("unlockBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const statusText = document.getElementById("statusText");
+
+    function shuffle(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // Genera 9 borlas con máximo 3 de cada color (A, R, V, N)
+    function generateBalancedDraw() {
+      const deck = [];
+      for (const color of COLORS) {
+        for (let i = 0; i < MAX_PER_COLOR; i++) {
+          deck.push(color);
+        }
+      }
+      return shuffle(deck).slice(0, 9);
+    }
+
+    function clearTimer() {
+      if (countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+      }
+    }
+
+    function updateCounters() {
+      const counts = { A: 0, R: 0, V: 0, N: 0 };
+      visibleState.forEach(c => {
+        if (c && counts.hasOwnProperty(c)) counts[c]++;
+      });
+      document.getElementById("countA").textContent = counts.A;
+      document.getElementById("countR").textContent = counts.R;
+      document.getElementById("countV").textContent = counts.V;
+      document.getElementById("countN").textContent = counts.N;
+    }
+
+    function renderOrnaments(animate = false) {
+      ornamentsLayer.innerHTML = "";
+      POSITIONS.forEach((pos, idx) => {
+        const value = visibleState[idx];
+        const el = document.createElement("div");
+        el.className = "ornament " + (value ? `ornament-${value}` : "ornament-empty");
+        el.style.left = `${pos.x}%`;
+        el.style.top = `${pos.y}%`;
+
+        const shine = document.createElement("div");
+        shine.className = "shine";
+        el.appendChild(shine);
+
+        const label = document.createElement("span");
+        label.textContent = value ? value : "?";
+        el.appendChild(label);
+
+        if (animate) {
+          el.style.animationDelay = `${idx * 35}ms`;
+          el.classList.add("pop-in");
+        }
+
+        ornamentsLayer.appendChild(el);
+      });
+      updateCounters();
+    }
+
+    drawBtn.addEventListener("click", () => {
+      clearTimer();
+
+      // Generar y mostrar por 3 segundos
+      secretState = generateBalancedDraw();
+      visibleState = [...secretState];
+      renderOrnaments(true);
+
+      drawBtn.disabled = true;
+      unlockBtn.classList.add("hidden");
+
+      let timeLeft = MEMORIZE_SECONDS;
+      statusText.textContent = `¡Memorizá! Ocultando en ${timeLeft}s...`;
+
+      countdownTimer = setInterval(() => {
+        timeLeft--;
+        if (timeLeft > 0) {
+          statusText.textContent = `¡Memorizá! Ocultando en ${timeLeft}s...`;
+        } else {
+          clearTimer();
+          // Ocultar borlas volviendo a "?"
+          visibleState = Array(9).fill(null);
+          renderOrnaments(false);
+
+          drawBtn.disabled = false;
+          unlockBtn.classList.remove("hidden");
+          statusText.textContent = "Tocá DESBLOQUEAR para comprobar";
+        }
+      }, 1000);
+    });
+
+    unlockBtn.addEventListener("click", () => {
+      clearTimer();
+      visibleState = [...secretState];
+      renderOrnaments(true);
+      unlockBtn.classList.add("hidden");
+      statusText.textContent = "Resultado revelado";
+    });
+
+    resetBtn.addEventListener("click", () => {
+      clearTimer();
+      secretState = Array(9).fill(null);
+      visibleState = Array(9).fill(null);
+      drawBtn.disabled = false;
+      unlockBtn.classList.add("hidden");
+      statusText.textContent = "Presioná SORTEAR para memorizar";
+      renderOrnaments(false);
+    });
+
+    // Estado inicial
+    renderOrnaments(false);
+  </script>
+</body>
+</html>
