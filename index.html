@@ -320,5 +320,178 @@
       <div class="status-text" id="statusText">Presioná SORTEAR para memorizar</div>
 
       <div class="buttons-row">
-        <button class="btn-primary" id
+        <button class="btn-primary" id="drawBtn">SORTEAR</button>
+        <button class="btn-unlock hidden" id="unlockBtn">DESBLOQUEAR</button>
+      </div>
 
+      <button class="btn-secondary" id="resetBtn">🔄 Reiniciar</button>
+
+      <div class="stats-bar" id="statsBar">
+        <div class="stat-item"><span class="dot dot-A"></span> A: <span id="countA">0</span></div>
+        <div class="stat-item"><span class="dot dot-R"></span> R: <span id="countR">0</span></div>
+        <div class="stat-item"><span class="dot dot-V"></span> V: <span id="countV">0</span></div>
+        <div class="stat-item"><span class="dot dot-N"></span> N: <span id="countN">0</span></div>
+        <div class="stat-item"><span class="dot dot-B"></span> B: <span id="countB">0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TOTAL_ORNAMENTS = 9;
+    const MAX_PER_COLOR = 3;
+    const COLORS = ["A", "R", "V", "N", "B"];
+    const MEMORIZE_SECONDS = 3;
+
+    // Posiciones calibradas de las 9 borlas (%)
+    const POSITIONS = [
+      { x: 40.5, y: 31.5 },
+      { x: 60.0, y: 35.5 },
+      { x: 37.5, y: 42.5 },
+      { x: 70.0, y: 49.5 },
+      { x: 49.0, y: 55.5 },
+      { x: 24.5, y: 65.5 },
+      { x: 75.5, y: 63.0 },
+      { x: 49.0, y: 73.0 },
+      { x: 73.5, y: 76.5 }
+    ];
+
+    let secretState = Array(TOTAL_ORNAMENTS).fill(null);
+    let visibleState = Array(TOTAL_ORNAMENTS).fill(null);
+    let countdownTimer = null;
+
+    const ornamentsLayer = document.getElementById("ornamentsLayer");
+    const drawBtn = document.getElementById("drawBtn");
+    const unlockBtn = document.getElementById("unlockBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const statusText = document.getElementById("statusText");
+
+    function shuffle(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // Genera 9 borlas: los 5 colores aparecen al menos 1 vez y ninguno supera MAX_PER_COLOR (3)
+    function generateBalancedDraw() {
+      const counts = { A: 0, R: 0, V: 0, N: 0, B: 0 };
+      const picked = [];
+
+      // 1) Garantizar al menos 1 de cada uno de los 5 colores
+      for (const color of shuffle(COLORS)) {
+        picked.push(color);
+        counts[color]++;
+      }
+
+      // 2) Completar las 4 restantes desde un mazo con cupo restante hasta MAX_PER_COLOR
+      const pool = [];
+      for (const color of COLORS) {
+        const remaining = MAX_PER_COLOR - counts[color];
+        for (let i = 0; i < remaining; i++) {
+          pool.push(color);
+        }
+      }
+
+      const extra = shuffle(pool).slice(0, TOTAL_ORNAMENTS - picked.length);
+      return shuffle([...picked, ...extra]);
+    }
+
+    function clearTimer() {
+      if (countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+      }
+    }
+
+    function updateCounters() {
+      const counts = { A: 0, R: 0, V: 0, N: 0, B: 0 };
+      visibleState.forEach(c => {
+        if (c && Object.prototype.hasOwnProperty.call(counts, c)) counts[c]++;
+      });
+      document.getElementById("countA").textContent = counts.A;
+      document.getElementById("countR").textContent = counts.R;
+      document.getElementById("countV").textContent = counts.V;
+      document.getElementById("countN").textContent = counts.N;
+      document.getElementById("countB").textContent = counts.B;
+    }
+
+    function renderOrnaments(animate = false) {
+      ornamentsLayer.innerHTML = "";
+      POSITIONS.forEach((pos, idx) => {
+        const value = visibleState[idx];
+        const el = document.createElement("div");
+        el.className = "ornament " + (value ? `ornament-${value}` : "ornament-empty");
+        el.style.left = `${pos.x}%`;
+        el.style.top = `${pos.y}%`;
+
+        const shine = document.createElement("div");
+        shine.className = "shine";
+        el.appendChild(shine);
+
+        const label = document.createElement("span");
+        label.textContent = value ? value : "?";
+        el.appendChild(label);
+
+        if (animate) {
+          el.style.animationDelay = `${idx * 35}ms`;
+          el.classList.add("pop-in");
+        }
+
+        ornamentsLayer.appendChild(el);
+      });
+      updateCounters();
+    }
+
+    drawBtn.addEventListener("click", () => {
+      clearTimer();
+
+      secretState = generateBalancedDraw();
+      visibleState = [...secretState];
+      renderOrnaments(true);
+
+      drawBtn.disabled = true;
+      unlockBtn.classList.add("hidden");
+
+      let timeLeft = MEMORIZE_SECONDS;
+      statusText.textContent = `¡Memorizá! Ocultando en ${timeLeft}s...`;
+
+      countdownTimer = setInterval(() => {
+        timeLeft--;
+        if (timeLeft > 0) {
+          statusText.textContent = `¡Memorizá! Ocultando en ${timeLeft}s...`;
+        } else {
+          clearTimer();
+          visibleState = Array(TOTAL_ORNAMENTS).fill(null);
+          renderOrnaments(false);
+
+          drawBtn.disabled = false;
+          unlockBtn.classList.remove("hidden");
+          statusText.textContent = "Tocá DESBLOQUEAR para comprobar";
+        }
+      }, 1000);
+    });
+
+    unlockBtn.addEventListener("click", () => {
+      clearTimer();
+      visibleState = [...secretState];
+      renderOrnaments(true);
+      unlockBtn.classList.add("hidden");
+      statusText.textContent = "Resultado revelado";
+    });
+
+    resetBtn.addEventListener("click", () => {
+      clearTimer();
+      secretState = Array(TOTAL_ORNAMENTS).fill(null);
+      visibleState = Array(TOTAL_ORNAMENTS).fill(null);
+      drawBtn.disabled = false;
+      unlockBtn.classList.add("hidden");
+      statusText.textContent = "Presioná SORTEAR para memorizar";
+      renderOrnaments(false);
+    });
+
+    renderOrnaments(false);
+  </script>
+</body>
+</html>
